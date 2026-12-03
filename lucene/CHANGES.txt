@@ -19,6 +19,14 @@ Optimizations
 ---------------------
 * GITHUB#32 Faster exhaustive search in Lucene99HnswVectorsReader
 
+* GITHUB#16836 (backport): Speed up stored fields decompression by decoding LZ4 from a heap
+  buffer; blocks that compress to more than 87.5% of their original size keep the unchanged
+  DataInput path. Ports the still-open apache/lucene#16836 to 10.4. On JDK 25 this also fixes
+  a C2 inlining regression: with the DataInput path, C2 inlines LZ4::decompress into its
+  caller and then hits NodeCountInliningCutoff at the readByte/readShort sites, making
+  stored-fields fetch slower than on JDK 21; the heap decode removes those per-byte calls.
+  (Liyun Xiu)
+
 ======================= Lucene-mongot 10.4.0-3 =======================
 
 API Changes
