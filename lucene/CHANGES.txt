@@ -3,7 +3,7 @@ Lucene Change Log
 For more information on past and future Lucene versions, please see:
 http://s.apache.org/luceneversions
 
-======================= Lucene-mongot 10.4.0-4 =======================
+======================= Lucene-mongot 10.4.0-6 =======================
 
 API Changes
 ---------------------
@@ -14,6 +14,14 @@ API Changes
   and Hnsw.DEFAULT default the lower bound to 0, preserving prior behavior. The lower bound is
   forwarded through KnnSearchStrategy.Patience wrapping in HnswQueueSaturationCollector.
   (Rithu Eswaramoorthy)
+
+Optimizations
+---------------------
+* GITHUB#47: Faster facet indexing: FacetsConfig.pathToString appends runs of characters in bulk
+  instead of one character at a time, and FacetsConfig.build encodes each facet path once instead
+  of once per doc values field and drill-down term derived from it. (Shawn Yarbrough)
+
+======================= Lucene-mongot 10.4.0-4 =======================
 
 Optimizations
 ---------------------

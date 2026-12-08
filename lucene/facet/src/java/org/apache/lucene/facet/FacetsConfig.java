@@ -416,15 +416,33 @@ public class FacetsConfig {
     }
   }
 
+  /**
+   * Indexes the drill-down terms for {@code facetLabel}. Callers that already hold the encoded path
+   * prefixes use {@link #indexDrillDownTerms(Document, String, DimConfig, String[])} instead.
+   */
   private void indexDrillDownTerms(
       Document doc, String indexFieldName, DimConfig dimConfig, FacetLabel facetLabel) {
     if (dimConfig.drillDownTermsIndexing != DrillDownTermsIndexing.NONE) {
+      int minPrefixLength = minDrillDownPrefixLength(dimConfig, facetLabel.length);
+      indexDrillDownTerms(
+          doc,
+          indexFieldName,
+          dimConfig,
+          encodePathPrefixes(facetLabel.components, facetLabel.length, minPrefixLength));
+    }
+  }
+
+  /**
+   * Indexes the drill-down terms selected by {@link DimConfig#drillDownTermsIndexing}, taking each
+   * term from {@code encodedPrefixes} (see {@link #encodePathPrefixes}) rather than re-encoding the
+   * path.
+   */
+  private void indexDrillDownTerms(
+      Document doc, String indexFieldName, DimConfig dimConfig, String[] encodedPrefixes) {
+    if (dimConfig.drillDownTermsIndexing != DrillDownTermsIndexing.NONE) {
+      int length = encodedPrefixes.length - 1;
       // index full-path drill down term
-      doc.add(
-          new StringField(
-              indexFieldName,
-              pathToString(facetLabel.components, facetLabel.length),
-              Field.Store.NO));
+      doc.add(new StringField(indexFieldName, encodedPrefixes[length], Field.Store.NO));
 
       switch (dimConfig.drillDownTermsIndexing) {
         case NONE:
@@ -432,22 +450,16 @@ public class FacetsConfig {
           // these two cases are already handled above
           break;
         case DIMENSION_AND_FULL_PATH:
-          doc.add(
-              new StringField(
-                  indexFieldName, pathToString(facetLabel.components, 1), Field.Store.NO));
+          doc.add(new StringField(indexFieldName, encodedPrefixes[1], Field.Store.NO));
           break;
         case ALL_PATHS_NO_DIM:
-          for (int i = 2; i < facetLabel.length; i++) {
-            doc.add(
-                new StringField(
-                    indexFieldName, pathToString(facetLabel.components, i), Field.Store.NO));
+          for (int i = 2; i < length; i++) {
+            doc.add(new StringField(indexFieldName, encodedPrefixes[i], Field.Store.NO));
           }
           break;
         case ALL:
-          for (int i = 1; i < facetLabel.length; i++) {
-            doc.add(
-                new StringField(
-                    indexFieldName, pathToString(facetLabel.components, i), Field.Store.NO));
+          for (int i = 1; i < length; i++) {
+            doc.add(new StringField(indexFieldName, encodedPrefixes[i], Field.Store.NO));
           }
           break;
         default:
@@ -457,6 +469,18 @@ public class FacetsConfig {
                   + " is not supported.");
       }
     }
+  }
+
+  /**
+   * Returns the shortest prefix length whose encoding {@link #indexDrillDownTerms} needs for a path
+   * of {@code length} components under {@code dimConfig}.
+   */
+  private static int minDrillDownPrefixLength(DimConfig dimConfig, int length) {
+    return switch (dimConfig.drillDownTermsIndexing) {
+      case NONE, FULL_PATH_ONLY -> length;
+      case DIMENSION_AND_FULL_PATH, ALL -> 1;
+      case ALL_PATHS_NO_DIM -> 2;
+    };
   }
 
   private void processSSDVFacetFields(
@@ -469,36 +493,42 @@ public class FacetsConfig {
       for (SortedSetDocValuesFacetField facetField : ent.getValue()) {
         FacetLabel facetLabel = new FacetLabel(facetField.dim, facetField.path);
         DimConfig dimConfig = getDimConfig(facetField.dim);
+        if (dimConfig.hierarchical == false && facetLabel.length != 2) {
+          throw new IllegalArgumentException(
+              "dimension \""
+                  + facetField.dim
+                  + "\" is not hierarchical yet has "
+                  + facetField.path.length
+                  + " components");
+        }
+
+        // Encode the path once; the facet fields and the drill-down terms share the encodings:
+        int minPrefixLength =
+            dimConfig.hierarchical ? 1 : minDrillDownPrefixLength(dimConfig, facetLabel.length);
+        String[] encodedPrefixes =
+            encodePathPrefixes(facetLabel.components, facetLabel.length, minPrefixLength);
 
         // For facet counts:
         if (dimConfig.hierarchical) {
           // Index each member of the path explicitly. This is required for hierarchical counting
           // to work properly since we need to ensure every unique path has a corresponding ordinal
           // in the SSDV field:
-          for (int i = 0; i < facetLabel.length; i++) {
-            String fullPath = pathToString(facetLabel.components, i + 1);
-            doc.add(new SortedSetDocValuesField(indexFieldName, new BytesRef(fullPath)));
+          for (int i = 1; i <= facetLabel.length; i++) {
+            doc.add(new SortedSetDocValuesField(indexFieldName, new BytesRef(encodedPrefixes[i])));
           }
         } else {
-          if (facetLabel.length != 2) {
-            throw new IllegalArgumentException(
-                "dimension \""
-                    + facetField.dim
-                    + "\" is not hierarchical yet has "
-                    + facetField.path.length
-                    + " components");
-          }
           if (dimConfig.multiValued && dimConfig.requireDimCount) {
             // If non-hierarchical but multi-valued and requiring dim count, make sure to
             // explicitly index the dimension so we can get accurate counts for it:
             doc.add(new SortedSetDocValuesField(indexFieldName, new BytesRef(facetField.dim)));
           }
-          String fullPath = pathToString(facetLabel.components, facetLabel.length);
-          doc.add(new SortedSetDocValuesField(indexFieldName, new BytesRef(fullPath)));
+          doc.add(
+              new SortedSetDocValuesField(
+                  indexFieldName, new BytesRef(encodedPrefixes[facetLabel.length])));
         }
 
         // For drill-down:
-        indexDrillDownTerms(doc, indexFieldName, dimConfig, facetLabel);
+        indexDrillDownTerms(doc, indexFieldName, dimConfig, encodedPrefixes);
       }
     }
   }
@@ -572,24 +602,53 @@ public class FacetsConfig {
     }
     StringBuilder sb = new StringBuilder();
     for (int i = 0; i < length; i++) {
-      String s = path[i];
-      if (s.length() == 0) {
-        throw new IllegalArgumentException("each path component must have length > 0 (got: \"\")");
+      if (i > 0) {
+        sb.append(DELIM_CHAR);
       }
-      int numChars = s.length();
-      for (int j = 0; j < numChars; j++) {
-        char ch = s.charAt(j);
-        if (ch == DELIM_CHAR || ch == ESCAPE_CHAR) {
-          sb.append(ESCAPE_CHAR);
-        }
-        sb.append(ch);
-      }
-      sb.append(DELIM_CHAR);
+      appendEscaped(sb, path[i]);
     }
-
-    // Trim off last DELIM_CHAR:
-    sb.setLength(sb.length() - 1);
     return sb.toString();
+  }
+
+  /**
+   * Encodes the first {@code length} elements of {@code path} in one pass and returns the encoded
+   * prefixes indexed by prefix length: {@code result[n]} equals {@code pathToString(path, n)} for
+   * {@code minLength <= n <= length}. Shorter prefixes are left null, except that the full path
+   * ({@code result[length]}) is always present; {@code result[0]} is unused.
+   */
+  private static String[] encodePathPrefixes(String[] path, int length, int minLength) {
+    String[] encodedPrefixes = new String[length + 1];
+    StringBuilder sb = new StringBuilder();
+    for (int n = 1; n <= length; n++) {
+      if (n > 1) {
+        sb.append(DELIM_CHAR);
+      }
+      appendEscaped(sb, path[n - 1]);
+      if (n >= minLength || n == length) {
+        encodedPrefixes[n] = sb.toString();
+      }
+    }
+    return encodedPrefixes;
+  }
+
+  /**
+   * Appends {@code component} to {@code sb}, escaping {@link #DELIM_CHAR} and the escape character.
+   */
+  private static void appendEscaped(StringBuilder sb, String component) {
+    int numChars = component.length();
+    if (numChars == 0) {
+      throw new IllegalArgumentException("each path component must have length > 0 (got: \"\")");
+    }
+    // Append runs of ordinary characters in bulk; only DELIM_CHAR and ESCAPE_CHAR need escaping.
+    int runStart = 0;
+    for (int j = 0; j < numChars; j++) {
+      char ch = component.charAt(j);
+      if (ch == DELIM_CHAR || ch == ESCAPE_CHAR) {
+        sb.append(component, runStart, j).append(ESCAPE_CHAR);
+        runStart = j;
+      }
+    }
+    sb.append(component, runStart, numChars);
   }
 
   /**
