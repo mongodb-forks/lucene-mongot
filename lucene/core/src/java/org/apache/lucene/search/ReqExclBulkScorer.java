@@ -64,8 +64,7 @@ final class ReqExclBulkScorer extends BulkScorer {
     return shouldUseWindow(req.cost(), excl.approximation().cost(), excl.matchCost(), maxDoc);
   }
 
-  private static boolean shouldUseWindow(
-      long reqCost, long exclApproxCost, float matchCost, int maxDoc) {
+  static boolean shouldUseWindow(long reqCost, long exclApproxCost, float matchCost, int maxDoc) {
     double reqFraction = (double) Math.min(maxDoc, reqCost) / maxDoc;
     double exclFraction = (double) Math.min(maxDoc, exclApproxCost) / maxDoc;
 

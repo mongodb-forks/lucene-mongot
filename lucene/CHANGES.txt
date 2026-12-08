@@ -23,6 +23,9 @@ Bug Fixes
   missing child value is selected, and a null STRING child missing value now skips children without
   a value, as documented. (Houston Putman, Nick Shanin)
 
+* GITHUB#17083: Restore Lucene 10.5's performance for expensive MUST_NOT clauses while preserving
+  10.6's speedups for numeric exclusions. (Evan Darke)
+
 Optimizations
 ---------------------
 * GITHUB#17090: Hunspell: faster dictionary loading. The ICONV check of Dictionary#needsInputCleaning
