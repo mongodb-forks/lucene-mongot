@@ -639,14 +639,22 @@ public class FacetsConfig {
     if (numChars == 0) {
       throw new IllegalArgumentException("each path component must have length > 0 (got: \"\")");
     }
-    // Append runs of ordinary characters in bulk; only DELIM_CHAR and ESCAPE_CHAR need escaping.
+    // Locate the characters that need escaping with String.indexOf, a JIT intrinsic that checks
+    // several characters per step, and copy the runs between them in bulk.
     int runStart = 0;
-    for (int j = 0; j < numChars; j++) {
-      char ch = component.charAt(j);
-      if (ch == DELIM_CHAR || ch == ESCAPE_CHAR) {
-        sb.append(component, runStart, j).append(ESCAPE_CHAR);
-        runStart = j;
+    int nextDelim = component.indexOf(DELIM_CHAR);
+    int nextEscape = component.indexOf(ESCAPE_CHAR);
+    while (nextDelim >= 0 || nextEscape >= 0) {
+      int special;
+      if (nextEscape < 0 || (nextDelim >= 0 && nextDelim < nextEscape)) {
+        special = nextDelim;
+        nextDelim = component.indexOf(DELIM_CHAR, special + 1);
+      } else {
+        special = nextEscape;
+        nextEscape = component.indexOf(ESCAPE_CHAR, special + 1);
       }
+      sb.append(component, runStart, special).append(ESCAPE_CHAR);
+      runStart = special;
     }
     sb.append(component, runStart, numChars);
   }
