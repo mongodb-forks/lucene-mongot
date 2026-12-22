@@ -107,7 +107,7 @@ if curl -fs -H "Authorization: Bearer $evergreen_token" \
   log ok "Evergreen project already exists, skipping creation."
 else
   copy_response=$(curl -fsSL -H "Authorization: Bearer $evergreen_token" \
-     -X POST "$EVERGREEN_API/projects/lucene-mongot/copy?new_project=$project_name")
+    -X POST "$EVERGREEN_API/projects/lucene-mongot/copy?new_project=$project_name")
   copy_exitcode=$?
 
   if [ "$copy_exitcode" -ne 0 ]; then
