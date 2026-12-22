@@ -21,12 +21,11 @@ limitations under the License.
 
 CDN artifacts are signed and can be accessed from:
 
-- https://downloads.mongodb.com/lucene-mongot/.
-
+- <https://downloads.mongodb.com/lucene-mongot/>.
 
 CDN releases must be triggered from a **mongot development branch** (e.g.
 `mongot_9_11_1`). Create one with
-[`scripts/release/setup_branch.sh`](scripts/release/setup_branch.sh), which also
+[`scripts/release/setup_branch.sh`](./setup_branch.sh), which also
 creates a dedicated Evergreen project that runs CI on PRs against the branch. That
 Evergreen project is configured with a git tag trigger that automatically activates the
 `publish-cdn` task when you push a matching tag. You can monitor the release from the
@@ -64,7 +63,7 @@ Credentials are stored as Evergreen project variables: `garasign_username` and
 
 Dev artifacts are signed and uploaded to the development S3 bucket:
 
-- https://lucene-mongot-development.s3.us-west-1.amazonaws.com/lucene-mongot/maven/
+- <https://lucene-mongot-development.s3.us-west-1.amazonaws.com/lucene-mongot/maven/>
 
 These artifacts are used for testing mongot builds against unreleased Lucene changes
 before a signed CDN release is cut.
