@@ -57,11 +57,11 @@ log() {
       shift
       echo -n "$(tput setaf 2)==>$(tput sgr0)$(tput bold) "
       echo -n "$@"
-      echo "$(tput sgr0)"
+      tput sgr0; echo
       return
       ;;
   esac
-  echo "$status $@"
+  echo "$status $*"
 }
 
 # --- Parse arguments ---

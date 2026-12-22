@@ -34,7 +34,8 @@ usage() {
 }
 
 log() {
-  local status="$(tput setaf 4)==>$(tput sgr0)"
+  local status
+  status="$(tput setaf 4)==>$(tput sgr0)"
   case "$1" in
     info)
       shift;;
@@ -54,12 +55,12 @@ log() {
       shift
       echo -n "$(tput setaf 2)==>$(tput sgr0)$(tput bold) "
       echo -n "$@"
-      echo $(tput sgr0)
+      tput sgr0; echo
       return
       ;;
   esac
 
-  echo "$status $@"
+  echo "$status $*"
 }
 
 EVERGREEN_API="https://evergreen.corp.mongodb.com/rest/v2"
@@ -102,15 +103,15 @@ log status "Creating evergreen project '${project_name}'..."
 
 # Create the evergreen project if it doesn't exist.
 if curl -fs -H "Authorization: Bearer $evergreen_token" \
-    $EVERGREEN_API/projects/$project_name >/dev/null; then
+    "$EVERGREEN_API/projects/$project_name" >/dev/null; then
   log ok "Evergreen project already exists, skipping creation."
 else
   copy_response=$(curl -fsSL -H "Authorization: Bearer $evergreen_token" \
      -X POST "$EVERGREEN_API/projects/lucene-mongot/copy?new_project=$project_name")
   copy_exitcode=$?
 
-  if [ $copy_exitcode -ne 0 ]; then
-    echo $copy_response
+  if [ "$copy_exitcode" -ne 0 ]; then
+    echo "$copy_response"
     log fatal "Could not create evergreen project!"
   fi
 fi
@@ -119,7 +120,7 @@ fi
 log "Configuring evergreen project..."
 configure_response=$(curl -fsSL -H "Authorization: Bearer $evergreen_token" \
     -H "Content-Type: application/json" -d @- \
-    -X PATCH $EVERGREEN_API/projects/$project_name <<EOF
+    -X PATCH "$EVERGREEN_API/projects/$project_name" <<EOF
 {
   "branch_name": "${branch_name}",
   "display_name": "${project_name}",
@@ -131,8 +132,8 @@ EOF
 )
 configure_exitcode=$?
 
-if [ $configure_exitcode -ne 0 ]; then
-  echo $configure_response
+if [ "$configure_exitcode" -ne 0 ]; then
+  echo "$configure_response"
   log fatal "Could not configure evergreen project!"
 else
   log ok "Evergreen project enabled!"
@@ -153,7 +154,7 @@ else
 
   evg_blob=$(git rev-parse "HEAD:.evergreen.yml")
   GIT_INDEX_FILE="$tmp_index" git update-index --add \
-    --cacheinfo 100644,"${evg_blob}",".evergreen.yml"
+    --cacheinfo "100644,${evg_blob},.evergreen.yml"
 
   while IFS=$'\t' read -r meta path; do
     mode=$(echo "$meta" | cut -d' ' -f1)

@@ -21,32 +21,31 @@ This is MongoDB's fork of [Apache Lucene](https://github.com/apache/lucene), mai
 [mongot](https://github.com/mongodb/mongot/).
 
 The `main` branch, development branches (e.g. `branch_10x`, `branch_10_3`, `branch_9_11`) and
-release tags (e.g. `releases/lucene/10.3.2`, `releases/lucene/9.11.1`) track upstream Lucene. 
-Mongot development branches (e.g. `mongot_9_11_1`) are created from uptream release tags and contain
-Mongot commits. See [scripts/release/](./scripts/release/) for the tooling that creates these 
+release tags (e.g. `releases/lucene/10.3.2`, `releases/lucene/9.11.1`) track upstream Lucene.
+Mongot development branches (e.g. `mongot_9_11_1`) are created from upstream release tags and contain
+Mongot commits. See [scripts/release/](./scripts/release/) for the tooling that creates these
 branches and their corresponding Evergreen projects.
 
-# Apache Lucene
+## Apache Lucene
 
 ![Lucene Logo](https://lucene.apache.org/theme/images/lucene/lucene_logo_green_300.png?v=0e493d7a)
 
 Apache Lucene is a high-performance, full-featured text search engine library
 written in Java.
 
-## Online Documentation
+### Online Documentation
 
 This README file only contains basic setup instructions. For more
 comprehensive documentation, visit:
 
 - Latest Releases: <https://lucene.apache.org/core/documentation.html>
 - Nightly: <https://ci-builds.apache.org/job/Lucene/job/Lucene-Artifacts-main/javadoc/>
-- New contributors should start by reading [Contributing Guide](./CONTRIBUTING.md)
 - Build System Documentation: [help/](./help/)
 - Migration Guide: [lucene/MIGRATE.md](./lucene/MIGRATE.md)
 
-## Building
+### Building
 
-### Basic steps
+#### Basic steps
 
 1. Install JDK 25 using your package manager or download manually from
 [OpenJDK](https://jdk.java.net/),
@@ -58,7 +57,7 @@ comprehensive documentation, visit:
 
 We'll assume that you know how to get and set up the JDK - if you don't, then we suggest starting at <https://jdk.java.net/> and learning more about Java, before returning to this README.
 
-## Contributing
+### Contributing
 
 External contributions are currently not accepted in this repository. If you'd like to contribute to Lucene,
 please see the upstream project at <https://github.com/apache/lucene>.
